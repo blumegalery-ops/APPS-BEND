@@ -1,0 +1,8 @@
+nama,tingkat,kab_induk,provinsi,II,III,IV,V
+Kecamatan Contoh Satu,KECAMATAN,,,150000,150000,150000,150000
+Kecamatan Contoh Dua,KECAMATAN,,,150000,150000,150000,150000
+Kecamatan Contoh Tiga,KECAMATAN,,,150000,150000,150000,150000
+Kabupaten Tetangga Satu,KAB_KOTA,,Provinsi Contoh,430000,380000,380000,370000
+Kota Tetangga Dua,KAB_KOTA,,Provinsi Contoh,430000,380000,380000,370000
+Kota Provinsi Lain,KAB_KOTA,,Provinsi Lain,530000,480000,430000,410000
+Ibu Kota Negara,KAB_KOTA,,Daerah Khusus Ibukota,900000,750000,650000,500000

@@ -1,0 +1,1096 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panduan SPPD</title><style>body{font:16px/1.6 system-ui,Segoe UI,Arial,sans-serif;margin:0;color:#1c2330;background:#f6f7f9}
+nav{position:sticky;top:0;background:#1d3f8f;display:flex;flex-wrap:wrap;gap:4px 14px;padding:10px 20px;z-index:5}nav a{color:#fff;text-decoration:none;font-size:14px}nav a:hover{text-decoration:underline}
+main{max-width:920px;margin:0 auto;padding:10px 20px 60px}section{background:#fff;border:1px solid #e1e5ec;border-radius:10px;padding:8px 26px 20px;margin:20px 0}
+h1{font-size:26px;border-bottom:2px solid #1d5fd1;padding-bottom:6px}h2{font-size:20px;margin-top:28px}h3{font-size:17px}
+table{border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}th,td{border:1px solid #d5dbe5;padding:6px 10px;text-align:left;vertical-align:top}th{background:#eef2f9}
+code{background:#eef1f6;padding:1px 5px;border-radius:4px;font-size:90%}pre{background:#0f1c33;color:#e6edf7;padding:12px 14px;border-radius:8px;overflow-x:auto}pre code{background:none;color:inherit;padding:0}
+blockquote{border-left:4px solid #e0a800;background:#fff8e1;margin:12px 0;padding:6px 14px}
+@media print{nav{display:none}section{border:0;page-break-after:always}body{background:#fff}}</style></head><body><nav><a href="#b0">Baca dulu</a><a href="#b1">01 Pemasangan cloud</a><a href="#b2">02 Penyesuaian</a><a href="#b3">03 Server lokal</a><a href="#b4">04 Penggunaan harian</a><a href="#b5">05 Masalah umum</a><a href="#b6">Android (PWA dan APK)</a></nav><main><section id="b0"><h1>SPPD – Paket Template Aplikasi Perjalanan Dinas</h1>
+<p>Aplikasi web untuk mengelola <strong>Surat Perjalanan Dinas (SPPD)</strong> dari input kegiatan sampai pencetakan dokumen
+(Surat Tugas, SPD depan dan belakang, Kuitansi, Rincian Biaya, Rekap RPD, Nota Dinas) dan pertanggungjawabannya:
+alur persetujuan, perhitungan uang harian otomatis, <strong>SPJ lembur</strong>, <strong>A2 (kuitansi) dan pagu per rekening</strong>, <strong>Buku Bon</strong>,
+<strong>Cashflow</strong>, <strong>Dashboard dan Tabel Kendali</strong>, <strong>Pemeriksaan SPJ</strong>, jadwal kendaraan, kehadiran apel, indikator kinerja,
+arsip dokumen, hak akses fitur per pengguna, ekspor Excel, serta <strong>Reset &amp; Impor</strong> data. Dapat dipasang di HP sebagai aplikasi (PWA)
+atau dibungkus menjadi APK Android.</p>
+<p>Paket ini adalah <strong>salinan bersih</strong> yang dapat dipasang di instansi mana pun. Tidak ada data instansi lain di dalamnya;
+semua nama, kode, kop surat, dan redaksi dokumen diisi dari satu berkas, <code>konfigurasi.json</code>.</p>
+<hr />
+<h2>1. Isi folder</h2>
+<pre><code>SPPD-Template/
+├── BACA_DULU.md              &lt;- berkas ini
+├── konfigurasi.json          &lt;- ISI INI DULU: identitas instansi, kode surat, sambungan Supabase
+├── siapkan.py                &lt;- mengisi konfigurasi ke aplikasi dan SQL -&gt; folder hasil/
+├── aplikasi/
+│   ├── index.html            &lt;- aplikasi web (satu berkas), berisi isian {{...}} yang diisi siapkan.py
+│   ├── manifest.webmanifest  &lt;- data PWA (nama, ikon) agar dapat dipasang di HP
+│   ├── sw.js                 &lt;- service worker (aplikasi cepat dibuka; data tidak disimpan offline)
+│   ├── ikon/                 &lt;- ikon aplikasi (ganti dengan ikon instansi bila perlu)
+│   └── vendor/               &lt;- pustaka bawaan (supabase.js, exceljs) agar tetap jalan tanpa internet
+├── database/                 &lt;- berkas SQL, urut 01 s.d. 99
+│   ├── 01_skema.sql          &lt;- tipe, tabel, kendala, indeks (database KOSONG saja)
+│   ├── 02_fungsi.sql         &lt;- aturan bisnis dan perhitungan (108 fungsi)
+│   ├── 03_keamanan.sql       &lt;- trigger, tampilan, Row Level Security, hak akses
+│   ├── 03b_a2_pptk_periksa.sql &lt;- A2 oleh PPTK dengan pemeriksaan Bendahara
+│   ├── 03c_klasifikasi_pagu_satu_sumber.sql &lt;- klasifikasi RKA, daftar kode rekening, pagu satu sumber
+│   ├── 03d_periksa_pptk_subbagian.sql &lt;- Pemeriksaan: PPTK hanya memeriksa subbagiannya
+│   ├── 03e_ganti_nama_organisasi.sql &lt;- Admin mengganti nama SKPD/Bagian sekaligus di seluruh aplikasi dan cetakan
+│   ├── 03f_upload_rka.sql    &lt;- menu Upload RKA: baca berkas Cetak RKA Rincian Belanja (PDF SIPD-RI), simpan jenjang, kode rekening, pagu
+│   ├── 04_data_dasar.sql     &lt;- aturan tarif, tarif lembur, kop awal
+│   ├── 05_templat_surat.sql  &lt;- kalimat &quot;Dasar&quot; penugasan
+│   │                            (06_tujuan_tarif.sql dibuat otomatis dari alat/tarif.csv)
+│   ├── 07_admin.sql          &lt;- mendaftarkan akun Admin pertama
+│   └── 99_periksa.sql        &lt;- pemeriksaan akhir (semua baris harus OK)
+├── alat/
+│   ├── tarif_contoh.csv      &lt;- CONTOH tujuan dan tarif uang harian; salin jadi tarif.csv lalu isi data resmi
+│   ├── buat_sql_tarif.py     &lt;- mengubah CSV menjadi SQL (dipanggil otomatis oleh siapkan.py)
+│   ├── konfigurasi_contoh.json &lt;- contoh konfigurasi yang sudah terisi lengkap (instansi fiktif)
+│   ├── ganti_kode_surat.sql  &lt;- resep mengganti kode surat tugas setelah aplikasi berjalan
+│   └── buat_panduan.py       &lt;- (opsional) membuat ulang PANDUAN.html dari berkas .md (butuh: pip install markdown)
+├── android/                  &lt;- PWA dan APK (Capacitor); baca android/BACA_ANDROID.md
+├── lokal/                    &lt;- khusus pilihan SERVER LOKAL (tanpa cloud)
+│   ├── jalankan_web.bat / .sh / .py   &lt;- menyajikan aplikasi di jaringan kantor
+│   └── pasang_sql.py                  &lt;- memasang berkas SQL ke database lokal
+├── panduan/
+│   ├── 01_PEMASANGAN_CLOUD.md   &lt;- Supabase cloud + GitHub Pages, langkah demi langkah
+│   ├── 02_PENYESUAIAN.md        &lt;- seluruh isian konfigurasi, tarif, aturan biaya, struktur organisasi
+│   ├── 03_SERVER_LOKAL.md       &lt;- opsi server lokal: persiapan dan langkah detail
+│   ├── 04_PENGGUNAAN_HARIAN.md  &lt;- cara memakai, per peran dan per menu
+│   └── 05_MASALAH_UMUM.md       &lt;- pemecahan masalah, cadangan, pemeliharaan
+└── PANDUAN.html              &lt;- seluruh panduan dalam satu halaman (dapat dibuka di peramban dan dicetak)
+</code></pre>
+<p>Folder <code>hasil/</code> <strong>dibuat oleh siapkan.py</strong>; itulah yang Anda unggah (web) dan tempelkan (SQL).</p>
+<h2>2. Gambaran singkat cara kerja</h2>
+<pre><code>Peramban pengguna  ──►  aplikasi (index.html, hosting statis: GitHub Pages / server kantor)
+                              │
+                              ▼
+                     Supabase  (database PostgreSQL + login)
+                     bisa di cloud Supabase, atau di server Anda sendiri (Docker)
+</code></pre>
+<ul>
+<li>Aplikasi hanyalah <strong>satu halaman web statis</strong>. Tidak ada server aplikasi yang perlu dirawat.</li>
+<li>Semua data tersimpan di <strong>database Supabase</strong> (PostgreSQL). Hak akses diatur di database (RLS), bukan hanya di tampilan.</li>
+<li>Peran pengguna: <strong>ADMIN, OPERATOR, PPTK, BENDAHARA, KABAG</strong> (dijelaskan di panduan 04).</li>
+</ul>
+<h2>3. Dua jalur pemasangan</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Jalur A: Cloud</strong> (disarankan untuk mulai)</th>
+<th><strong>Jalur B: Server lokal</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Database dan login</td>
+<td>Supabase cloud (supabase.com)</td>
+<td>Supabase di server/PC Anda (Docker)</td>
+</tr>
+<tr>
+<td>Hosting aplikasi</td>
+<td>GitHub Pages (atau hosting statis lain)</td>
+<td>Server web internal (<code>lokal/jalankan_web</code>, Nginx, dll.)</td>
+</tr>
+<tr>
+<td>Yang perlu disiapkan</td>
+<td>Akun GitHub, akun Supabase, Python</td>
+<td>Docker, server/PC yang menyala terus, Python, pengetahuan jaringan dasar</td>
+</tr>
+<tr>
+<td>Perawatan</td>
+<td>Hampir tidak ada</td>
+<td>Anda: cadangan, pembaruan, listrik, jaringan, keamanan</td>
+</tr>
+<tr>
+<td>Data berada di</td>
+<td>Server Supabase (luar negeri; pilih wilayah Singapura)</td>
+<td>Kantor Anda sendiri</td>
+</tr>
+<tr>
+<td>Panduan</td>
+<td><code>panduan/01_PEMASANGAN_CLOUD.md</code></td>
+<td><code>panduan/03_SERVER_LOKAL.md</code></td>
+</tr>
+</tbody>
+</table>
+<p>Pilih <strong>Jalur A</strong> bila ingin cepat dan ringan. Pilih <strong>Jalur B</strong> bila kebijakan instansi mengharuskan data tetap di dalam
+jaringan sendiri atau tidak boleh memakai layanan cloud luar negeri.
+Pada kedua jalur, langkah 1 sampai 4 di bawah <strong>sama</strong>.</p>
+<h2>4. Ringkasan langkah (versi cepat)</h2>
+<ol>
+<li><strong>Siapkan data</strong>: nama kabupaten/kota, nama unit, kop surat, kode surat, pejabat, pegawai, tarif (daftar lengkap di bagian 5).</li>
+<li><strong>Isi <code>konfigurasi.json</code></strong> (panduan 02 menjelaskan setiap isian).</li>
+<li><em>(Opsional tetapi dianjurkan)</em> salin <code>alat/tarif_contoh.csv</code> menjadi <code>alat/tarif.csv</code>, isi tujuan dan tarif resmi instansi Anda.</li>
+<li><strong>Jalankan <code>siapkan.py</code></strong> → terbentuk folder <code>hasil/</code> (<code>hasil/web</code> dan <code>hasil/sql</code>).</li>
+<li><strong>Pasang database</strong>: jalankan berkas <code>hasil/sql</code> berurutan (01 sampai 06; 03b, 03c, 03d, 03e, dan 03f dijalankan berurutan tepat sesudah 03), buat akun Admin di Supabase, jalankan 07, lalu 99 (pemeriksaan; semua baris harus OK).</li>
+<li><strong>Pasang aplikasi</strong>: unggah isi <code>hasil/web</code> ke GitHub Pages (Jalur A) atau jalankan <code>lokal/jalankan_web</code> (Jalur B).</li>
+<li><strong>Masuk sebagai Admin</strong> dan lengkapi <em>Master data</em> (urutan pengisian ada di panduan 01 bagian 9), isi <em>Klasifikasi anggaran</em> dan pagu di menu <em>Pagu rekening</em> (menu <em>Anggaran</em> hanya menampilkan), lalu daftarkan pengguna lain.</li>
+<li><em>(Opsional)</em> Pasang di HP: PWA atau APK, lihat <code>android/BACA_ANDROID.md</code>.</li>
+</ol>
+<h2>5. Yang perlu disiapkan (daftar periksa)</h2>
+<p><strong>Perangkat dan akun</strong>
+- [ ] Komputer Windows / macOS / Linux untuk menyiapkan berkas (tidak perlu kuat)
+- [ ] <strong>Python 3.8 atau lebih baru</strong> (gratis, python.org) – hanya untuk <code>siapkan.py</code>
+- [ ] Jalur A: akun <strong>GitHub</strong> dan akun <strong>Supabase</strong> (gratis untuk memulai; lihat catatan paket di panduan 01)
+- [ ] Jalur B: <strong>Docker</strong>, server/PC yang menyala terus, alamat IP tetap di jaringan kantor (rincian di panduan 03)
+- [ ] Alamat email untuk akun Admin pertama (boleh email dinas; email tidak harus dapat menerima surat)</p>
+<p><strong>Data instansi</strong>
+- [ ] Nama kabupaten/kota (persis), nama kecamatan tempat kantor berada, tempat kedudukan (kota untuk "Kota, tanggal")
+- [ ] Nama unit pelaksana (mis. "Bagian Umum"), singkatan instansi (mis. "Setda Kab. X")
+- [ ] Kode klasifikasi surat tugas dan kode SPD sesuai tata naskah dinas instansi
+- [ ] Kop surat: nama, alamat, kode pos, telepon, faksimile, laman/email, dan <strong>berkas logo</strong> (PNG/JPG)
+- [ ] Kalimat "Dasar" penugasan pada Surat Tugas
+- [ ] Daftar subbagian/bidang pelaksana beserta <strong>nama sub kegiatan</strong> dan <strong>kode rekening</strong> belanja perjalanan dinas (dalam dan luar daerah)
+- [ ] Daftar pegawai (nama bergelar, NIP, golongan, pangkat, jabatan, eselon) dan pegawai Non-ASN bila ada
+- [ ] Pejabat: KPA, PPTK tiap subbagian, bendahara, atasan penandatangan surat tugas
+- [ ] Daftar tujuan perjalanan yang sering dipakai (kabupaten/kota/kecamatan) dan <strong>tarif uang harian per eselon</strong> menurut peraturan kepala daerah yang berlaku
+- [ ] Daftar kecamatan di wilayah Anda beserta camatnya (muncul di lembar belakang SPD)
+- [ ] Kendaraan dinas (jenis dan nomor polisi)</p>
+<h2>6. Hal penting</h2>
+<ul>
+<li><strong>Kunci rahasia</strong>: di <code>konfigurasi.json</code> hanya boleh ada <strong>Publishable / anon key</strong>. Jangan pernah memasukkan <code>service_role</code> / <em>secret key</em>
+  (siapkan.py menolaknya). Kunci publishable memang aman ada di halaman web; yang melindungi data adalah aturan akses di database.</li>
+<li><strong>Data tarif contoh</strong> hanyalah contoh bentuk. Tarif resmi wajib Anda isi dari peraturan yang berlaku di instansi Anda.</li>
+<li><strong>Aturan perhitungan biaya</strong> (uang harian × lama hari, tambahan lembur dalam daerah, tarif Non-ASN) adalah aturan umum; periksa
+  kesesuaiannya dengan peraturan instansi Anda (panduan 02, bagian 5).</li>
+<li><strong>Database harus kosong</strong> saat <code>01_skema.sql</code> dijalankan; berkas itu menolak berjalan bila tabel sudah ada. Jangan dijalankan ulang pada database berisi data.</li>
+<li><strong>Cadangan</strong>: unduh Excel dan cadangan database secara berkala (panduan 05). Menu <em>Reset &amp; Impor</em> (Admin) menyediakan cadangan Excel lengkap.</li>
+<li>Aplikasi ini adalah alat bantu administrasi. Keabsahan dokumen dan biaya tetap menjadi tanggung jawab pejabat penandatangan.</li>
+</ul>
+<h2>7. Pustaka pihak ketiga (di <code>aplikasi/vendor/</code>)</h2>
+<ul>
+<li><code>supabase.js</code> – supabase-js 2.45.4 (lisensi MIT, Supabase)</li>
+<li><code>591.supabase.js</code> – bagian dari supabase-js (dimuat otomatis oleh <code>supabase.js</code>)</li>
+<li><code>exceljs.min.js</code> – ExcelJS 4.4.0 (lisensi MIT, Guyon Roche dan kontributor)</li>
+</ul>
+<p>Bila ingin memperbarui, ganti berkasnya dengan versi baru dari npm; nama berkas jangan diubah.</p>
+<h2>8. Asal paket ini</h2>
+<p>Skema database (berkas 01 sampai 03) dihasilkan dari struktur aplikasi yang sedang berjalan (tabel, kendala, fungsi, kebijakan akses),
+bukan ditulis tangan, lalu dipasang ulang di database kosong dan dibandingkan: tabel, kendala, fungsi, kebijakan, indeks, trigger,
+tampilan, dan hak akses identik. Data instansi asal tidak ada di paket ini. Aplikasi web dibuat dari versi produksi dan
+diuji dengan konfigurasi contoh di peramban (tanpa kata/identitas instansi asal). Berkas 03b (A2 oleh PPTK dengan pemeriksaan Bendahara) 03c (klasifikasi anggaran dan pagu satu sumber), 03d (Pemeriksaan PPTK per subbagian), 03e (ganti nama organisasi), dan 03f (Upload RKA) ditulis terpisah dan diuji masing-masing dengan 80, 67, 62, 69, dan 42 skenario di PostgreSQL.</p></section><section id="b1"><h1>01. Pemasangan Jalur A: Supabase cloud + GitHub Pages</h1>
+<p>Waktu yang dibutuhkan: sekitar 1 sampai 2 jam untuk pertama kali. Semua langkah bisa dilakukan dari satu komputer.</p>
+<h2>0. Yang harus siap</h2>
+<ul>
+<li>Python 3.8 atau lebih baru (python.org). Windows: ketik <code>py --version</code>; macOS/Linux: <code>python3 --version</code>.</li>
+<li>Akun <strong>GitHub</strong> dan akun <strong>Supabase</strong> (daftar gratis; paket gratis cukup untuk memulai, tetapi proyek gratis dapat dijeda bila lama tidak dipakai, dan cadangan otomatis hanya ada di paket berbayar. Periksa ketentuan terbaru di supabase.com/pricing).</li>
+<li>Data instansi pada daftar periksa di <code>BACA_DULU.md</code> bagian 5.</li>
+</ul>
+<h2>1. Membuat proyek Supabase</h2>
+<ol>
+<li>Masuk ke supabase.com, klik <strong>New project</strong>.</li>
+<li>Isi nama proyek, <strong>Database Password</strong> (buat sandi kuat, simpan di tempat aman; sandi ini tidak dimasukkan ke aplikasi), dan <strong>Region</strong> terdekat (mis. Singapore).</li>
+<li>Tunggu sampai proyek selesai dibuat (beberapa menit).</li>
+</ol>
+<h2>2. Mengambil alamat dan kunci</h2>
+<ol>
+<li>Di proyek Anda buka <strong>Project Settings &gt; API</strong> (atau <strong>API Keys</strong>).</li>
+<li>Salin <strong>Project URL</strong> (berbentuk <code>https://xxxxxxxx.supabase.co</code>).</li>
+<li>Salin kunci <strong>publishable</strong> (<code>sb_publishable_...</code>) atau kunci <strong>anon</strong> (bila proyek memakai kunci lama).</li>
+</ol>
+<blockquote>
+<p><strong>PERINGATAN:</strong> jangan pernah memakai kunci <strong>service_role</strong> atau <strong>secret</strong>. Kunci itu melewati semua aturan keamanan. <code>siapkan.py</code> menolaknya. Kunci publishable/anon memang aman berada di halaman web; yang melindungi data adalah aturan akses di database.</p>
+</blockquote>
+<h2>3. Mengisi konfigurasi</h2>
+<ol>
+<li>Buka <code>konfigurasi.json</code> dengan editor teks biasa (Notepad, VS Code; jangan Word).</li>
+<li>Ganti semua nilai yang berisi kata <strong>GANTI</strong>. Penjelasan setiap isian ada di <code>panduan/02_PENYESUAIAN.md</code>.</li>
+<li>Tarif: salin <code>alat/tarif_contoh.csv</code> menjadi <code>alat/tarif.csv</code>, lalu isi tujuan dan uang harian resmi instansi Anda (format di panduan 02). Bila dilewati, aplikasi memakai data CONTOH yang tidak boleh dipakai untuk pembayaran.</li>
+<li>(Lihat <code>alat/konfigurasi_contoh.json</code> untuk contoh berkas yang sudah terisi lengkap.)</li>
+</ol>
+<h2>4. Menjalankan siapkan.py</h2>
+<pre><code>py siapkan.py          (Windows)
+python3 siapkan.py     (macOS / Linux)
+</code></pre>
+<p>Hasilnya folder <code>hasil/</code> berisi <code>web/</code> (aplikasi) dan <code>sql/</code> (berkas database). Bila ada pesan GAGAL, perbaiki isian yang disebut lalu jalankan lagi; aman diulang.</p>
+<h2>5. Memasang database</h2>
+<p>Di Supabase buka <strong>SQL Editor &gt; New query</strong>. Untuk setiap berkas di <code>hasil/sql</code>, <strong>berurutan</strong>: buka berkas dengan editor teks, salin seluruh isinya, tempel di SQL Editor, klik <strong>Run</strong>, tunggu pesan sukses (<strong>Success. No rows returned</strong>), lalu lanjut ke berkas berikutnya.</p>
+<table>
+<thead>
+<tr>
+<th>Urutan</th>
+<th>Berkas</th>
+<th>Isi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>01_skema.sql</code></td>
+<td>tipe, tabel, kendala, indeks (hanya untuk database KOSONG; jangan diulang)</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>02_fungsi.sql</code></td>
+<td>aturan bisnis dan perhitungan</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>03_keamanan.sql</code></td>
+<td>trigger, tampilan, Row Level Security, hak akses</td>
+</tr>
+<tr>
+<td>3b</td>
+<td><code>03b_a2_pptk_periksa.sql</code></td>
+<td>A2 oleh PPTK dengan pemeriksaan Bendahara (jalankan tepat sesudah 03, sebelum 04)</td>
+</tr>
+<tr>
+<td>3c</td>
+<td><code>03c_klasifikasi_pagu_satu_sumber.sql</code></td>
+<td>klasifikasi anggaran (Urusan sampai Sub Kegiatan), daftar kode rekening belanja, dan satu sumber pagu (jalankan tepat sesudah 03b, sebelum 04)</td>
+</tr>
+<tr>
+<td>3d</td>
+<td><code>03d_periksa_pptk_subbagian.sql</code></td>
+<td>menu Pemeriksaan: PPTK hanya memeriksa SPJ subbagiannya sendiri (jalankan tepat sesudah 03c, sebelum 04)</td>
+</tr>
+<tr>
+<td>3e</td>
+<td><code>03e_ganti_nama_organisasi.sql</code></td>
+<td>Admin mengganti nama SKPD/Bagian sekaligus di seluruh aplikasi dan cetakan (jalankan tepat sesudah 03d, sebelum 04)</td>
+</tr>
+<tr>
+<td>3f</td>
+<td><code>03f_upload_rka.sql</code></td>
+<td>menu Upload RKA: Admin/Bendahara mengunggah PDF Cetak RKA Rincian Belanja (SIPD-RI) per subbagian; jenjang kegiatan, kode rekening, dan pagu dibaca otomatis (jalankan tepat sesudah 03e, sebelum 04)</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>04_data_dasar.sql</code></td>
+<td>aturan tarif, tarif uang makan lembur, kop awal</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>05_templat_surat.sql</code></td>
+<td>kalimat "Dasar" penugasan</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>06_tujuan_tarif.sql</code></td>
+<td>daftar tujuan dan uang harian dari CSV</td>
+</tr>
+</tbody>
+</table>
+<p>Bila SQL Editor menolak berkas yang besar (02 berisi sekitar 150 KB), tempel dalam dua bagian pada batas antar-fungsi, atau pakai langkah di panduan 05 (psql).</p>
+<h2>6. Membuat akun Admin</h2>
+<ol>
+<li>Di Supabase buka <strong>Authentication &gt; Users &gt; Add user &gt; Create new user</strong>.</li>
+<li>Isi <strong>email yang sama persis dengan <code>ADMIN_EMAIL</code></strong> di konfigurasi dan sebuah kata sandi. <strong>Centang Auto Confirm User.</strong></li>
+<li>Kembali ke SQL Editor, jalankan <code>07_admin.sql</code>. Bila muncul pesan "Akun login ... belum ada", akun belum dibuat atau emailnya berbeda.</li>
+<li>Jalankan <code>99_periksa.sql</code>. Semua baris harus berstatus <strong>OK</strong>. Baris berstatus PERIKSA menyebutkan apa yang kurang.</li>
+</ol>
+<h2>7. Mengamankan pendaftaran</h2>
+<p>Di <strong>Authentication &gt; Sign In / Providers</strong> matikan <strong>Allow new users to sign up</strong>. Akun baru kemudian hanya dibuat oleh Admin (langkah 6, dan menu Master data &gt; Pengguna). Orang yang mendaftar sendiri tidak mendapat akses data karena belum terdaftar sebagai pengguna aplikasi, tetapi pendaftaran terbuka tetap tidak diperlukan.</p>
+<h2>8. Memasang aplikasi di GitHub Pages</h2>
+<ol>
+<li>Di github.com buat repositori baru (mis. <code>sppd</code>), boleh <strong>Private</strong> bila paket Anda mendukung Pages untuk repositori privat; bila tidak, pilih Public (kunci publishable memang aman terlihat).</li>
+<li>Unggah <strong>seluruh isi folder <code>hasil/web</code></strong> (bukan foldernya): <code>index.html</code>, <code>manifest.webmanifest</code>, <code>sw.js</code>, <code>.nojekyll</code>, folder <code>vendor</code>, dan folder <code>ikon</code>. Lewat web: <strong>Add file &gt; Upload files</strong>, seret semua isi, <strong>Commit changes</strong>.</li>
+<li><strong>Settings &gt; Pages</strong>: Source = <em>Deploy from a branch</em>, Branch = <code>main</code>, folder <code>/ (root)</code>. Simpan. Setelah 1 sampai 2 menit alamat aplikasi muncul: <code>https://NAMAANDA.github.io/sppd/</code>.</li>
+<li>Di Supabase <strong>Authentication &gt; URL Configuration</strong> isi <strong>Site URL</strong> dengan alamat itu.</li>
+</ol>
+<p>Memperbarui aplikasi nanti: jalankan <code>siapkan.py</code> lagi dan unggah ulang isi <code>hasil/web</code> (menimpa berkas lama). Versi lama di HP pengguna diganti otomatis pada pembukaan berikutnya.</p>
+<h2>9. Masuk sebagai Admin dan mengisi Master data</h2>
+<p>Buka alamat aplikasi, masuk dengan email dan sandi Admin. Isi <strong>Master data</strong> dengan urutan ini (urutan penting karena data saling bergantung):</p>
+<ol>
+<li><strong>Subbagian</strong>: kode singkat (unik, huruf besar tanpa spasi), nama, dan nama sub kegiatan (tercetak di kuitansi).</li>
+<li><strong>Kode rekening</strong>: kode rekening belanja perjalanan dinas dalam dan luar daerah (dan lembur) untuk tiap subbagian, per tahun anggaran. Kode yang dipakai untuk menghitung pagu perjalanan dinas dan lembur ditetapkan di <strong>Master data &gt; Kode rekening belanja</strong> (tiga kode otomatis; berisi contoh kode standar, sesuaikan dengan RKA/DPA instansi).</li>
+<li><strong>Pegawai</strong>: nama bergelar, NIP, golongan, pangkat, jabatan, eselon. Centang "Kepala Bagian" (sebutan mengikuti isian <code>LABEL_PIMPINAN</code>) untuk pimpinan unit. Non-ASN dan PPPK dipilih pada jenis pegawai.</li>
+<li><strong>Pejabat</strong>: KPA, PPTK tiap subbagian, bendahara, atasan penandatangan Surat Tugas (peran ASISTEN_ADM_UMUM), dan pimpinan tertinggi (SEKDA), masing-masing dengan tanggal mulai berlaku.</li>
+<li><strong>Pejabat kecamatan</strong>: camat tiap kecamatan tujuan (muncul di lembar belakang SPD).</li>
+<li><strong>Tujuan</strong> dan <strong>Tarif harian</strong>: sudah terisi dari <code>tarif.csv</code>; periksa dan lengkapi.</li>
+<li><strong>Kendaraan</strong>: jenis dan nomor polisi.</li>
+<li><strong>Identitas instansi</strong>: periksa kop surat, unggah <strong>logo</strong> (PNG/JPG).</li>
+<li><strong>Pengguna</strong>: akun login lain dibuat di Supabase (Authentication &gt; Users &gt; Add user, Auto Confirm). Setelah itu muncul di Master data &gt; Pengguna, bagian "Akun login belum didaftarkan": beri nama, peran, dan hubungkan ke pegawai (wajib untuk PPTK, Bendahara, Kabag).</li>
+<li><strong>Nama &amp; logo aplikasi</strong> dan menu <strong>Tentang</strong>: sesuaikan tampilan.</li>
+<li><strong>Klasifikasi anggaran</strong> (Master data &gt; Klasifikasi anggaran): untuk tiap subbagian dan tahun, salin dari cetakan RKA/DPA (SIPD) jenjang Urusan Pemerintahan, Bidang Urusan, Unit Organisasi, Sub Unit, Program, Kegiatan, Sub Kegiatan, dan Sumber Dana. Tombol <strong>Salin dari tahun</strong> memudahkan tahun berikutnya. Jenjang ini tercetak di kuitansi dan tampil di daftar A2, Pagu rekening, Tabel Kendali, Ekspor, dan Dashboard.</li>
+<li><strong>Kode rekening belanja</strong> (Master data &gt; Kode rekening belanja): daftar kode dan namanya (dipakai sebagai usulan saat mengisi pagu dan A2), serta tiga kode otomatis untuk perjalanan dinas dalam daerah, luar daerah, dan lembur.</li>
+<li>Menu <strong>Pagu rekening</strong>: isi pagu per subbagian dan kode rekening (ketik satu per satu atau tempel banyak baris dari DPA). <strong>Inilah satu-satunya tempat mengisi pagu</strong>: pagu perjalanan dinas dan lembur diambil dari kode rekening yang dipetakan di langkah 12; menu <strong>Anggaran</strong> hanya menampilkan pagu, realisasi, dan sisa.</li>
+</ol>
+<h2>10. Memasang di HP (opsional)</h2>
+<p>Buka alamat aplikasi di Chrome Android, menu titik tiga &gt; <strong>Pasang aplikasi</strong> (atau <strong>Tambahkan ke layar utama</strong>). Di iPhone: Safari &gt; Bagikan &gt; <strong>Tambah ke Layar Utama</strong>. Paket Android tambahan (PWA dan proyek APK) dijelaskan di <code>android/BACA_ANDROID.md</code>.</p></section><section id="b2"><h1>02. Penyesuaian: semua isian, tarif, aturan biaya, struktur organisasi</h1>
+<h2>1. Cara kerja isian</h2>
+<p><code>konfigurasi.json</code> berisi pasangan <strong>KUNCI: nilai</strong>. <code>siapkan.py</code> menyisipkan nilai itu ke aplikasi dan berkas SQL.</p>
+<ul>
+<li>Nilai yang memuat <code>{KUNCI}</code> otomatis mengambil isi kunci lain. Contoh: <code>"APP_NAMA": "SPPD {NAMA_UNIT}"</code> menjadi <code>SPPD Bagian Umum</code>.</li>
+<li><code>{KUNCI_KAPITAL}</code> mengambil isi kunci itu dalam huruf besar semua (mis. <code>{NAMA_UNIT_KAPITAL}</code> = <code>BAGIAN UMUM</code>).</li>
+<li>Tanda <code>|</code> pada nilai berarti ganti baris pada dokumen cetak.</li>
+<li>Kunci yang diawali garis bawah (<code>_baca</code>, <code>_1_SAMBUNGAN_SUPABASE</code>, dst.) hanya catatan dan diabaikan.</li>
+<li>Teks harus diapit tanda petik dua; hindari tanda petik dua di dalam nilai.</li>
+<li>Setelah mengubah konfigurasi, jalankan <code>siapkan.py</code> lagi dan unggah ulang <code>hasil/web</code>. Isian yang tertanam di database (kode surat tugas pada fungsi perhitungan, nama kabupaten pada aturan tujuan) hanya terpasang saat 01 dan 02 dijalankan; untuk mengubahnya sesudah berjalan lihat bagian 6.</li>
+</ul>
+<h2>2. Daftar isian</h2>
+<h3>Sambungan</h3>
+<table>
+<thead>
+<tr>
+<th>Kunci</th>
+<th>Arti</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SUPABASE_URL</code></td>
+<td>Project URL dari Supabase</td>
+</tr>
+<tr>
+<td><code>SUPABASE_KEY</code></td>
+<td>kunci <strong>publishable</strong> atau <strong>anon</strong>; bukan service_role/secret</td>
+</tr>
+<tr>
+<td><code>ADMIN_EMAIL</code></td>
+<td>email akun Admin pertama (dipakai <code>07_admin.sql</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3>Identitas</h3>
+<table>
+<thead>
+<tr>
+<th>Kunci</th>
+<th>Arti</th>
+<th>Contoh</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NAMA_KABUPATEN</code></td>
+<td>nama kabupaten/kota, <strong>persis</strong> seperti di daftar tujuan</td>
+<td><code>Kabupaten Contoh</code></td>
+</tr>
+<tr>
+<td><code>SINGKATAN_PEMDA</code></td>
+<td>singkatan untuk kalimat dokumen</td>
+<td><code>Kab. Contoh</code></td>
+</tr>
+<tr>
+<td><code>TEMPAT_KEDUDUKAN</code></td>
+<td>kota pada "Kota, tanggal", "Berangkat dari", "Tiba di"</td>
+<td><code>Contoh</code></td>
+</tr>
+<tr>
+<td><code>KECAMATAN_KANTOR</code></td>
+<td>kecamatan tempat kantor berada (huruf kecil); kecamatan ini tidak dianggap tujuan perjalanan dinas</td>
+<td><code>contoh</code></td>
+</tr>
+<tr>
+<td><code>NAMA_UNIT</code></td>
+<td>unit pelaksana</td>
+<td><code>Bagian Umum</code></td>
+</tr>
+<tr>
+<td><code>INSTANSI_SINGKAT</code></td>
+<td>singkatan instansi</td>
+<td><code>Setda {SINGKATAN_PEMDA}</code></td>
+</tr>
+<tr>
+<td><code>LABEL_PIMPINAN</code></td>
+<td>sebutan pimpinan unit (juga kotak centang pegawai)</td>
+<td><code>Kepala Bagian</code></td>
+</tr>
+<tr>
+<td><code>TAHUN_ANGGARAN</code></td>
+<td>4 angka</td>
+<td><code>2026</code></td>
+</tr>
+<tr>
+<td><code>TANGGAL_MULAI</code></td>
+<td>tanggal mulai berlaku tarif dan templat awal</td>
+<td><code>2026-01-01</code></td>
+</tr>
+</tbody>
+</table>
+<h3>Kode surat</h3>
+<table>
+<thead>
+<tr>
+<th>Kunci</th>
+<th>Arti</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>KODE_ST_UNIT</code></td>
+<td>kode klasifikasi Surat Tugas bila penandatangan pertama bukan pimpinan unit (peserta urutan 1 bukan pimpinan); juga kode Surat Perintah Lembur</td>
+</tr>
+<tr>
+<td><code>KODE_ST_ATASAN</code></td>
+<td>kode Surat Tugas bila peserta urutan 1 adalah pimpinan unit (ditandatangani atasan)</td>
+</tr>
+<tr>
+<td><code>KODE_SPD</code></td>
+<td>kode pada kotak "Kode" dan "Nomor" SPD</td>
+</tr>
+</tbody>
+</table>
+<h3>Tampilan aplikasi</h3>
+<p><code>APP_NAMA</code> (judul di bilah atas dan nama aplikasi terpasang) dan <code>APP_SUB</code> (anak judul). Admin dapat mengubahnya lagi di aplikasi: Master data &gt; Nama &amp; logo aplikasi.</p>
+<h3>Kop surat awal</h3>
+<p><code>KOP_NAMA_1</code>, <code>KOP_NAMA_2</code>, <code>KOP_ALAMAT</code>, <code>KOP_KODEPOS</code>, <code>KOP_TELEPON</code>, <code>KOP_FAKSIMILE</code>, <code>KOP_LAMAN</code>. Ini hanya isian awal; kop dan <strong>logo</strong> selanjutnya diubah Admin di Master data &gt; Identitas instansi.</p>
+<h3>Redaksi dokumen</h3>
+<table>
+<thead>
+<tr>
+<th>Kunci</th>
+<th>Dipakai di</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SKPD_NAMA</code></td>
+<td>butir "SKPD" pada SPD</td>
+</tr>
+<tr>
+<td><code>KPA_JABATAN</code></td>
+<td>jabatan Kuasa Pengguna Anggaran pada SPD</td>
+</tr>
+<tr>
+<td><code>DASAR_PENUGASAN_ATASAN</code>, <code>DASAR_PENUGASAN_UNIT</code></td>
+<td>baris "Dasar" Surat Tugas (dua jenis penandatangan)</td>
+</tr>
+<tr>
+<td><code>ST_APBD</code></td>
+<td>"Segala biaya dibebankan pada ..."</td>
+</tr>
+<tr>
+<td><code>ST_TTD_ATASAN</code>, <code>ST_TTD_UNIT</code></td>
+<td>blok tanda tangan Surat Tugas</td>
+</tr>
+<tr>
+<td><code>ST_LAPOR_ATASAN</code>, <code>ST_LAPOR_UNIT</code></td>
+<td>"Melaporkan hasilnya kepada ..."</td>
+</tr>
+<tr>
+<td><code>KUITANSI_PENERIMA</code>, <code>KUITANSI_ALAMAT</code></td>
+<td>"Telah terima dari" dan alamat pada kuitansi</td>
+</tr>
+<tr>
+<td><code>REKAP_JUDUL_UNIT</code>, <code>REKAP_MENGETAHUI</code>, <code>REKAP_BENDAHARA</code></td>
+<td>judul dan tanda tangan Rekap RPD</td>
+</tr>
+<tr>
+<td><code>NOTA_KEPADA_ATASAN</code>, <code>NOTA_KEPADA_UNIT</code>, <code>NOTA_DARI_UNIT</code>, <code>NOTA_TTD_UNIT</code>, <code>NOTA_TTD_LAIN</code></td>
+<td>Nota Dinas (laporan perjalanan)</td>
+</tr>
+<tr>
+<td><code>EXCEL_UNIT</code>, <code>FILE_PREFIX</code></td>
+<td>judul laporan Excel dan awalan nama berkas</td>
+</tr>
+</tbody>
+</table>
+<p>Dokumen lembur (Surat Perintah Lembur, kuitansi, rekap) memakai <code>NAMA_UNIT</code>, <code>LABEL_PIMPINAN</code>, <code>INSTANSI_SINGKAT</code>, <code>KUITANSI_PENERIMA</code>, <code>REKAP_JUDUL_UNIT</code>; sebutan jabatannya dapat disesuaikan Admin di Master data &gt; <strong>Istilah</strong>.</p>
+<h2>3. Tujuan dan tarif uang harian (<code>alat/tarif.csv</code>)</h2>
+<p>Salin <code>alat/tarif_contoh.csv</code> menjadi <code>alat/tarif.csv</code> dan isi. Baris pertama = judul kolom, sandi UTF-8, pemisah koma atau titik koma (Excel: <em>Simpan sebagai CSV UTF-8</em>).</p>
+<table>
+<thead>
+<tr>
+<th>Kolom</th>
+<th>Isi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nama</code></td>
+<td>nama tujuan, unik (mis. <code>Kecamatan Contoh Satu</code>, <code>Kota Semarang</code>)</td>
+</tr>
+<tr>
+<td><code>tingkat</code></td>
+<td><code>KECAMATAN</code> atau <code>KAB_KOTA</code></td>
+</tr>
+<tr>
+<td><code>kab_induk</code></td>
+<td>khusus KECAMATAN: kabupaten induknya; <strong>kosong = kabupaten Anda</strong> (kode D)</td>
+</tr>
+<tr>
+<td><code>provinsi</code></td>
+<td>khusus KAB_KOTA; boleh kosong</td>
+</tr>
+<tr>
+<td><code>II</code>, <code>III</code>, <code>IV</code>, <code>V</code></td>
+<td>uang harian per hari (Rupiah, angka saja) untuk eselon II sampai V</td>
+</tr>
+</tbody>
+</table>
+<p>Kecamatan di kabupaten Anda otomatis berkode <strong>D</strong> (dalam daerah); tujuan lain otomatis <strong>L</strong> (luar daerah). Pegawai PPPK dan Non-ASN memakai tarif eselon V.</p>
+<p>Perubahan tarif sesudah aplikasi berjalan dilakukan di aplikasi (Master data &gt; <strong>Tarif harian</strong>) dengan menambah baris berlaku-tanggal; tarif lama tetap dipakai untuk kegiatan bertanggal lama.</p>
+<h2>4. Aturan perhitungan biaya</h2>
+<p>Aturan ini umum; <strong>periksa kesesuaiannya dengan peraturan kepala daerah instansi Anda</strong> sebelum dipakai.</p>
+<ul>
+<li><strong>Uang harian</strong> = tarif per hari (menurut tujuan dan eselon pegawai pada tanggal berangkat) × lama hari (tanggal kembali − tanggal berangkat + 1).</li>
+<li><strong>Lembur dalam daerah</strong> (kegiatan 8 jam atau lebih ke tujuan berkode D): ditambah <code>LEMBUR_DALAM_DAERAH</code> × lama hari.</li>
+<li><strong>Non-ASN ke luar daerah</strong>: <code>NON_ASN_LUAR_DAERAH_MODE</code> = <code>ESELON_V</code> (memakai tarif eselon V tujuan) atau <code>TETAP</code> (memakai <code>NON_ASN_LUAR_DAERAH_NOMINAL</code>).</li>
+<li><strong>Pengikut</strong>: Non-ASN selalu pengikut; PPPK otomatis pengikut bila ada ASN pada kegiatan itu.</li>
+<li><strong>Nota Dinas</strong>: <code>LAPORAN_WAJIB_SEBELUM_DICAIRKAN</code> = <code>true</code> mewajibkan Nota Dinas berstatus FINAL sebelum pencairan.</li>
+<li><strong>Lembur (SPJ lembur)</strong>: tarif uang makan dan PPh 21 per kelompok (I, II, III, IV, PPPK, Non-ASN) di Master data &gt; <strong>Tarif lembur</strong>; jam lembur per hari = <code>LEMBUR_JAM_PER_HARI</code>.</li>
+<li>Transport, penginapan, kontribusi, dan representasi diinput manual per peserta.</li>
+</ul>
+<p>Nilai-nilai ini ada di Master data &gt; <strong>Pengaturan</strong> (berlaku-tanggal). Nilai awal ditanam oleh <code>04_data_dasar.sql</code>; <strong>uang makan lembur pada berkas itu hanya contoh bentuk</strong>, ganti sesuai ketentuan Anda.</p>
+<h2>5. Struktur organisasi dan peran</h2>
+<p><strong>Peran pengguna</strong> (Master data &gt; Pengguna):</p>
+<table>
+<thead>
+<tr>
+<th>Peran</th>
+<th>Kemampuan utama</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ADMIN</td>
+<td>kelola semua data, pengguna, akses fitur, reset dan impor</td>
+</tr>
+<tr>
+<td>OPERATOR</td>
+<td>membuat, mengajukan, dan merevisi SPPD dan lembur</td>
+</tr>
+<tr>
+<td>PPTK</td>
+<td>membuat SPPD; memverifikasi SPPD subbagiannya; melihat anggaran</td>
+</tr>
+<tr>
+<td>BENDAHARA</td>
+<td>membuat SPPD; memverifikasi (bukan miliknya sendiri), mencetak, mencairkan; mengelola A2, bon, kas, pagu</td>
+</tr>
+<tr>
+<td>KABAG</td>
+<td>membuat SPPD; melihat anggaran dan rekap</td>
+</tr>
+</tbody>
+</table>
+<p>Admin dapat membatasi atau menambah <strong>fitur per pengguna</strong> (SPJ lembur, A2, Anggaran, Bon, Pemeriksaan, Apel, Kinerja, Dokumen) dan membatasi PPTK agar hanya melihat <strong>anggaran subbagiannya sendiri</strong> (Master data &gt; Pengguna).</p>
+<p><strong>Pejabat</strong> (Master data &gt; Pejabat; masing-masing punya tanggal mulai dan akhir sehingga riwayat pergantian pejabat tersimpan; dokumen lama tetap memuat pejabat saat itu):
+- <code>KPA</code>: pimpinan unit sebagai Kuasa Pengguna Anggaran.
+- <code>PPTK</code>: satu per subbagian.
+- <code>BENDAHARA</code>: bendahara pengeluaran (pembantu).
+- <code>ASISTEN_ADM_UMUM</code>: atasan penandatangan Surat Tugas bila pimpinan unit sendiri yang berangkat.
+- <code>SEKDA</code>: pimpinan tertinggi di atasnya.</p>
+<p>Nama peran di basis data bersifat tetap; yang tercetak di dokumen adalah isian konfigurasi di atas.</p>
+<h2>6. Mengubah sesudah berjalan</h2>
+<table>
+<thead>
+<tr>
+<th>Yang diubah</th>
+<th>Cara</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kode surat tugas (<code>KODE_ST_*</code>)</td>
+<td><code>alat/ganti_kode_surat.sql</code> (isi 4 nilai, jalankan di SQL Editor)</td>
+</tr>
+<tr>
+<td>kalimat "Dasar" penugasan</td>
+<td>SQL Editor: <code>update templat_dokumen set isi = 'kalimat baru' where jenis = 'SURAT_TUGAS_SEKDA' and kunci = 'dasar_penugasan';</code> (jenis <code>SURAT_TUGAS_KABAG</code> untuk satunya)</td>
+</tr>
+<tr>
+<td>kop surat dan logo</td>
+<td>aplikasi: Master data &gt; Identitas instansi</td>
+</tr>
+<tr>
+<td>nama dan logo aplikasi</td>
+<td>aplikasi: Master data &gt; Nama &amp; logo aplikasi</td>
+</tr>
+<tr>
+<td>sebutan istilah (subbagian, seksi, bidang, dst.)</td>
+<td>aplikasi: Master data &gt; Istilah</td>
+</tr>
+<tr>
+<td>tarif, aturan biaya</td>
+<td>aplikasi: Master data &gt; Tarif harian / Pengaturan / Tarif lembur</td>
+</tr>
+<tr>
+<td>redaksi dokumen lain (<code>SKPD_NAMA</code>, tanda tangan, dst.)</td>
+<td>ubah <code>konfigurasi.json</code>, jalankan <code>siapkan.py</code>, unggah ulang <code>hasil/web</code></td>
+</tr>
+</tbody>
+</table></section><section id="b3"><h1>03. Pemasangan Jalur B: server lokal (Supabase di server Anda sendiri)</h1>
+<p>Pilih jalur ini bila kebijakan instansi mengharuskan data tetap di jaringan sendiri. Anda mengelola server: listrik, jaringan, cadangan, pembaruan, dan keamanan. Panduan ini ringkas; <strong>ikuti dokumentasi resmi Supabase self-hosting</strong> (supabase.com/docs/guides/self-hosting/docker) untuk langkah dan versi terbaru.</p>
+<h2>1. Persiapan</h2>
+<ul>
+<li>Server atau PC yang menyala terus (Linux disarankan; 4 GB RAM atau lebih, disk SSD), alamat IP tetap di jaringan kantor.</li>
+<li><strong>Docker</strong> dan <strong>Docker Compose</strong> terpasang.</li>
+<li>Python 3.8+ pada komputer penyiapan (boleh server itu sendiri).</li>
+</ul>
+<h2>2. Memasang Supabase self-hosted</h2>
+<ol>
+<li>Ikuti dokumentasi resmi: ambil berkas Docker Compose Supabase dan salin <code>.env.example</code> menjadi <code>.env</code>.</li>
+<li><strong>Buat rahasia Anda sendiri.</strong> Jangan memakai nilai contoh bawaan (sandi database, <code>JWT_SECRET</code>, <code>ANON_KEY</code>, <code>SERVICE_ROLE_KEY</code>, sandi dashboard). Pakai skrip pembuat kunci dari dokumentasi resmi (mis. <code>utils/generate-keys.sh</code>) atau perintah acak, dan simpan <code>.env</code> di tempat aman. Nilai contoh bawaan diketahui publik.</li>
+<li>Jalankan <code>docker compose up -d</code>. Periksa <code>docker compose ps</code>: semua layanan berstatus <em>healthy</em>.</li>
+<li>Studio (dashboard) dapat dibuka di alamat server pada port yang tertera di dokumentasi; ganti sandi dashboard bawaan.</li>
+</ol>
+<h2>3. Keamanan jaringan (penting)</h2>
+<ul>
+<li><strong>Jangan membuka port database (5432/6543) ke jaringan luas atau internet.</strong> Cukup port gateway (Kong, bawaan 8000) untuk aplikasi, dan itu hanya di jaringan kantor.</li>
+<li>Bila server dapat dijangkau dari luar kantor, letakkan di belakang reverse proxy dengan <strong>HTTPS</strong> (Nginx/Caddy) dan tutup akses langsung ke port lain.</li>
+<li>Aktifkan firewall server; izinkan hanya port yang diperlukan dari jaringan kantor.</li>
+<li>Matikan pendaftaran mandiri (<code>DISABLE_SIGNUP=true</code> di <code>.env</code>), lalu mulai ulang layanan Auth.</li>
+</ul>
+<h2>4. Mengisi konfigurasi</h2>
+<p>Di <code>konfigurasi.json</code>:
+- <code>SUPABASE_URL</code>: alamat gateway, mis. <code>http://192.168.1.10:8000</code> (atau alamat HTTPS bila memakai reverse proxy).
+- <code>SUPABASE_KEY</code>: <strong>ANON_KEY</strong> dari <code>.env</code>. <strong>Jangan</strong> <code>SERVICE_ROLE_KEY</code>.
+Isian lain sama seperti jalur cloud (panduan 02). Jalankan <code>python3 siapkan.py</code>.</p>
+<h2>5. Memasang database</h2>
+<pre><code>python3 lokal/pasang_sql.py                 # memasang 01 sampai 06 (termasuk 03b, 03c, 03d, 03e, dan 03f) lewat kontainer database
+</code></pre>
+<p>Bila nama kontainer database Anda berbeda dari <code>supabase-db</code>: <code>python3 lokal/pasang_sql.py --kontainer NAMA</code>. Perintah berjalan di dalam kontainer sehingga sandi database tidak diperlukan. Alternatif: buka Studio &gt; SQL Editor dan tempel berkas satu per satu seperti di panduan 01 bagian 5.</p>
+<p>Membuat akun Admin: di Studio &gt; Authentication &gt; Users &gt; Add user (email = <code>ADMIN_EMAIL</code>, centang Auto Confirm). Lalu:</p>
+<pre><code>python3 lokal/pasang_sql.py 07_admin.sql
+python3 lokal/pasang_sql.py 99_periksa.sql   # semua baris harus OK
+</code></pre>
+<h2>6. Menyajikan aplikasi</h2>
+<p>Untuk mencoba atau kantor kecil: <code>lokal/jalankan_web.bat</code> (Windows) atau <code>./lokal/jalankan_web.sh</code> (Linux/macOS). Aplikasi tersedia di <code>http://ALAMAT-IP:8080</code> pada jaringan kantor.</p>
+<p>Untuk pemakaian tetap, sajikan folder <code>hasil/web</code> dengan Nginx atau Caddy sebagai layanan yang menyala otomatis. Contoh Caddy:</p>
+<pre><code>sppd.kantor.local {
+    root * /srv/sppd/web
+    file_server
+}
+</code></pre>
+<p><strong>Catatan PWA:</strong> pemasangan ke layar utama dan mode offline hanya aktif di alamat <strong>HTTPS</strong> (atau <code>localhost</code>). Di <code>http://</code> pada jaringan kantor aplikasi tetap berjalan normal di peramban, hanya tanpa fitur pasang. Untuk HTTPS di jaringan internal gunakan sertifikat internal instansi atau Caddy dengan sertifikat lokal.</p>
+<h2>7. Cadangan dan pemeliharaan</h2>
+<ul>
+<li>Cadangan database terjadwal (harian): <code>docker exec supabase-db pg_dump -U postgres -d postgres -F c -f /tmp/cadangan.dump</code>, lalu salin keluar dengan <code>docker cp</code> ke disk lain/NAS. Uji pemulihan sedikitnya sekali.</li>
+<li>Simpan <code>.env</code> (di luar server juga). Tanpa rahasia ini data tidak dapat dipulihkan.</li>
+<li>Perbarui image Supabase secara berkala mengikuti catatan rilis resmi, <strong>setelah</strong> membuat cadangan.</li>
+<li>Pantau ruang disk dan <code>docker compose ps</code>.</li>
+<li>Cadangan tingkat aplikasi: menu <strong>Reset &amp; Impor &gt; Unduh cadangan (.xlsx)</strong> (Admin) berisi seluruh data dalam Excel.</li>
+</ul></section><section id="b4"><h1>04. Penggunaan harian</h1>
+<h2>1. Peran dan menu</h2>
+<p>Menu yang tampil mengikuti peran dan akses fitur yang ditetapkan Admin. Menu lengkap: Dashboard, Kegiatan, Lembur, A2 (Kuitansi), Rekap, Anggaran, Pagu rekening, Upload RKA, Tabel Kendali, Buku Bon, Cashflow, Pemeriksaan, Jadwal Jaldin, Kehadiran apel, Indikator kinerja, Dokumen, Master data, Ekspor, Reset &amp; Impor, dan Tentang.</p>
+<table>
+<thead>
+<tr>
+<th>Peran</th>
+<th>Tugas harian</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Operator</strong></td>
+<td>membuat kegiatan SPPD, mengisi peserta dan biaya, mengajukan, merevisi bila dikembalikan; membuat SPJ lembur; mengisi tanggal SPJ</td>
+</tr>
+<tr>
+<td><strong>PPTK</strong></td>
+<td>memeriksa dan memverifikasi kegiatan subbagiannya, atau mengembalikan dengan catatan; bila diberi akses oleh Admin, membuat A2 untuk subbagiannya (diperiksa Bendahara, lihat bagian 4)</td>
+</tr>
+<tr>
+<td><strong>Bendahara</strong></td>
+<td>memverifikasi, mencetak dokumen, mencairkan; mengelola A2 (termasuk memeriksa A2 buatan PPTK), Buku Bon, Cashflow, pagu, dan Pemeriksaan</td>
+</tr>
+<tr>
+<td><strong>Kabag / pimpinan</strong></td>
+<td>memantau Dashboard, rekap, dan anggaran</td>
+</tr>
+<tr>
+<td><strong>Admin</strong></td>
+<td>mengatur master data, pengguna, akses fitur, kop, nama aplikasi; Reset &amp; Impor. Admin tidak memverifikasi kegiatan</td>
+</tr>
+</tbody>
+</table>
+<h2>2. Alur kegiatan SPPD</h2>
+<pre><code>DRAFT  &gt;  DIAJUKAN  &gt;  TERVERIFIKASI  &gt;  DICETAK  &gt;  DICAIRKAN
+   ^____ dikembalikan dengan catatan ____|
+</code></pre>
+<ol>
+<li><strong>Operator</strong> membuka menu <strong>Kegiatan &gt; Buat</strong>, memilih subbagian, tujuan, tanggal berangkat/kembali, dan menambah peserta (pegawai, urutan 1 adalah yang tertera pertama pada Surat Tugas). Aplikasi menghitung uang harian dan lembur otomatis dari tarif; biaya lain (transport, penginapan, kontribusi, representasi) diisi manual per peserta.</li>
+<li><strong>Ajukan</strong>: status menjadi DIAJUKAN dan terkunci dari penyuntingan.</li>
+<li><strong>PPTK atau Bendahara</strong> memeriksa lalu <strong>Verifikasi</strong> (atau <strong>Kembalikan</strong> dengan catatan; operator merevisi dan mengajukan ulang). Bendahara tidak dapat memverifikasi kegiatan yang ia buat sendiri; PPTK subbagian yang melakukannya.</li>
+<li><strong>Cetak</strong>: Surat Tugas, SPD (halaman depan dan belakang), kuitansi, rincian biaya, dan rekap RPD. <strong>Nomor SPD dan nomor Surat Tugas terbit saat pertama dicetak</strong> dan tidak berubah lagi.</li>
+<li>Isi <strong>tanggal SPJ</strong> (tanggal pertanggungjawaban diterima) pada kegiatan.</li>
+<li><strong>Bendahara mencairkan</strong>. Bila <code>LAPORAN_WAJIB_SEBELUM_DICAIRKAN</code> aktif, Nota Dinas peserta harus FINAL lebih dulu. Setelah DICAIRKAN data kegiatan tidak dapat diubah.</li>
+</ol>
+<p>Menu <strong>Rekap</strong> menampilkan kegiatan per bulan/subbagian/pegawai dan mengekspor Excel.</p>
+<p>Menu <strong>Ekspor</strong> (khusus Admin) menghasilkan berkas Excel untuk <strong>seluruh modul</strong>, bukan hanya SPPD:</p>
+<table>
+<thead>
+<tr>
+<th>Kartu</th>
+<th>Lembar yang dihasilkan</th>
+<th>Saringan waktu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Perjalanan dinas (SPPD)</td>
+<td>Ringkasan, Per Bulan, Per Subbagian, Per Tujuan, Per Pegawai, Per Kategori, Data Kegiatan, Data Peserta</td>
+<td>tanggal berangkat; status dan jenis kegiatan dapat dipilih</td>
+</tr>
+<tr>
+<td>Lembur (uang makan)</td>
+<td>Lembur Ringkasan, Per Pegawai, Data</td>
+<td>tanggal lembur</td>
+</tr>
+<tr>
+<td>A2 (tanda bukti pengeluaran)</td>
+<td>A2 Data, Per Rekening, Per Bulan</td>
+<td>tanggal A2; status SPJ dapat dipilih</td>
+</tr>
+<tr>
+<td>Anggaran: pagu dan realisasi</td>
+<td>Pagu dan Realisasi, Pagu SPPD dan Lembur, Tabel Kendali, Kendali per Subbagian</td>
+<td>tahun anggaran</td>
+</tr>
+<tr>
+<td>Buku Bon dan Cashflow</td>
+<td>Bon per Pegawai, Bon Data, Cashflow Bulanan, Cashflow Mutasi</td>
+<td>tahun; catatan menurut tanggal</td>
+</tr>
+<tr>
+<td>Apel, kinerja, dokumen, pemeriksaan</td>
+<td>Apel Data, Apel per Pegawai, Indikator Kinerja, Dokumen, Catatan Pemeriksaan</td>
+<td>tanggal; kinerja dan pemeriksaan per tahun</td>
+</tr>
+</tbody>
+</table>
+<p>Centang satu atau beberapa kartu lalu klik <strong>Unduh berkas terpilih</strong>. Bila lebih dari satu kartu dipilih, semuanya masuk ke <strong>satu berkas</strong> dengan lembar pertama <strong>Ringkasan</strong> terpadu (angka utama tiap modul dan realisasi belanja per bulan); nama lembar SPPD diberi awalan "SPPD ". Tombol <strong>Unduh bagian ini saja</strong> pada tiap kartu mengunduh modul itu sendiri. Modul yang belum aktif di basis data (skrip SQL belum dipasang) dilewati dan dicatat pada hasil. Untuk cadangan seluruh data yang bisa dipulihkan, gunakan menu <strong>Reset &amp; Impor</strong>.</p>
+<h2>3. SPJ lembur</h2>
+<p>Menu <strong>Lembur</strong>: buat Surat Perintah Lembur (hari, jam, pegawai), isi uang makan dan PPh 21 (otomatis dari Tarif lembur), lalu cetak surat perintah, kuitansi, dan rekap. Lembur dibebankan ke <strong>pagu kode rekening lembur</strong> subbagian (menu Pagu rekening). Bila fitur ini tidak tampil di menu seorang pengguna, Admin belum memberi aksesnya (Master data &gt; Pengguna &gt; Akses fitur).</p>
+<h2>4. Anggaran dan keuangan</h2>
+<ul>
+<li><strong>Pagu rekening</strong> (satu-satunya tempat mengisi pagu): pagu belanja per subbagian dan kode rekening per tahun anggaran, diketik atau ditempel dari tabel DPA/RKA. Kode panjang berawalan urusan (mis. <code>4.01.01.2.14.0001.5.1.02.01.001.00024</code>) dikenali dan disimpan sebagai <code>5.1.02.01.001.00024</code>. Tampilan dikelompokkan per <strong>Sub Kegiatan</strong> lalu menurut jenjang rekening (Belanja Daerah &gt; Belanja Operasi &gt; Belanja Barang dan Jasa &gt; Belanja Barang/Jasa &gt; kelompok &gt; rekening). Hanya kode yang pagunya sudah diinput yang tampil.</li>
+<li><strong>Upload RKA</strong> (butuh <code>03f_upload_rka.sql</code>; hanya Admin dan Bendahara yang dapat mengunggah, peran lain melihat): pilih tahun, lalu pada baris subbagian tekan <strong>Unggah RKA</strong> dan pilih berkas PDF <strong>Cetak RKA Rincian Belanja</strong> dari SIPD-RI (satu berkas = satu sub kegiatan). Berkas dibaca di peramban Anda: aplikasi membaca jenjang kegiatan (Urusan sampai Sub Kegiatan, sumber dana), setiap kode rekening beserta namanya, dan rincian belanjanya sampai koefisien, satuan, harga, PPN, dan jumlah, lalu memeriksa kecocokan semua jumlah (rincian = rekening = induk = total = Jumlah penutup = Alokasi tahun). Anda melihat <strong>pratinjau</strong> (rekening baru, berubah, atau sama dengan pagu berlaku) dan menyimpannya hanya bila Anda setujui. Kode rekening baru masuk daftar kode rekening, pagu baru dicatat sebagai riwayat di Pagu rekening, rekening Rp 0 dilewati, dan pagu tidak akan diturunkan di bawah realisasi yang sudah terpakai. Berkas yang sama persis tidak dapat diunggah dua kali. Tanggal berlaku pagu tidak boleh lebih lama daripada catatan pagu terakhir subbagian itu. Pustaka pembaca PDF (pdf.js) dimuat dari internet saat pertama kali dipakai; hanya hasil bacaan yang dikirim ke database, bukan berkas PDF-nya.</li>
+<li><strong>Anggaran</strong>: hanya menampilkan pagu, realisasi, dan sisa perjalanan dinas (dalam dan luar daerah) serta lembur per subbagian, beserta grafik. Pagunya berasal dari Pagu rekening pada tiga kode otomatis (Master data &gt; Kode rekening belanja). PPTK dapat dibatasi hanya melihat subbagiannya.</li>
+<li><strong>Satu sumber pagu</strong>: A2, perjalanan dinas, dan lembur yang memakai kode rekening yang sama memakai pagu kode itu bersama-sama. Saat PPTK memilih kode rekening pada A2, anggaran yang dipakai adalah pagu kode tersebut pada subbagiannya. Kode yang belum diberi pagu pada subbagian itu tidak dibatasi (form A2 memberi catatan).</li>
+<li><strong>Klasifikasi anggaran</strong> (Master data &gt; Klasifikasi anggaran): Urusan, Bidang, Unit, Sub Unit, Program, Kegiatan, Sub Kegiatan, dan Sumber Dana tiap subbagian per tahun. Tampil pada kuitansi A2, SPPD, dan lembur (blok kecil di bawah kotak kuitansi), daftar A2 (saringan Sub Kegiatan dan Jenis belanja, kolom di Excel), Pagu rekening, Tabel Kendali, Ekspor (lembar Klasifikasi Anggaran), dan Dashboard. Bila tahun anggaran belum punya klasifikasi, dipakai klasifikasi tahun terdekat.</li>
+<li><strong>A2 (Kuitansi)</strong>: rekap kuitansi A2 untuk seluruh jenis belanja, dengan menu membuat kuitansi baru. Status SPJ A2 (belum, diajukan, lunas) mempengaruhi cashflow.</li>
+<li><strong>Secara bawaan hanya Bendahara dan Admin yang membuat, mengubah, dan menghapus A2.</strong> PPTK hanya melihat dan mencetak.</li>
+<li><strong>PPTK dapat diberi akses membuat A2.</strong> Admin membukanya di Master data &gt; Pengguna &gt; pilih akun PPTK &gt; blok <strong>Akses A2</strong>: <em>Hanya melihat (bawaan)</em> atau <em>Melihat, menambah, mengubah, dan menghapus</em>. Akun PPTK harus terhubung ke pegawai yang tercatat sebagai PPTK pada subbagian di Master data &gt; Pejabat. PPTK hanya dapat membuat dan mengubah A2 <strong>subbagiannya sendiri</strong>.</li>
+<li><strong>Setiap A2 buatan PPTK menunggu pemeriksaan Bendahara.</strong> Selama berstatus <em>Menunggu</em> atau <em>Dikembalikan</em>, A2 itu belum punya sumber pembayaran, tidak dapat ditandai SPJ lunas, tidak masuk Cashflow, dan tidak dihitung sebagai "SPJ siap GU". Nilainya tetap dihitung pada realisasi dan pagu per kode rekening supaya pagu tidak terlampaui. Sumber pembayaran dan status SPJ diisi Bendahara, bukan PPTK.</li>
+<li><strong>Bendahara (atau Admin) memeriksa</strong> lewat tombol <strong>Setujui</strong> atau <strong>Kembalikan</strong> di daftar A2, atau lewat form Ubah (<em>Simpan dan setujui</em>, <em>Simpan (tetap menunggu)</em>, <em>Kembalikan ke PPTK</em>). Saat mengembalikan, catatan wajib diisi; PPTK melihat catatan itu, memperbaiki A2, lalu menyimpannya sehingga kembali berstatus <em>Menunggu</em>. Setelah <strong>Disetujui</strong>, PPTK tidak dapat lagi mengubah atau menghapus A2 itu. A2 buatan Bendahara atau Admin langsung berstatus Disetujui. Mengembalikan A2 yang sudah disetujui mengosongkan sumber pembayarannya (tidak dapat bila SPJ-nya sudah lunas).</li>
+<li>Kartu <strong>Menunggu pemeriksaan</strong> di halaman A2, kartu di Dashboard, dan menu Pemeriksaan menunjukkan A2 yang belum diperiksa.</li>
+<li><strong>Buku Bon</strong>: uang muka/kasbon pegawai (semua pegawai), catatan pengembalian dan pelunasan.</li>
+<li><strong>Cashflow</strong>: kas masuk (UP, GU, TU), kas keluar, serta saldo kas dan bank. Kas keluar dihitung hanya dari <strong>A2 yang SPJ-nya sudah lunas</strong>.</li>
+<li><strong>Tabel Kendali</strong>: pagu, realisasi, dan sisa per rekening dalam satu tabel.</li>
+<li><strong>Dashboard</strong>: ringkasan angka dan grafik; tersedia untuk semua peran.</li>
+</ul>
+<h2>5. Pemeriksaan</h2>
+<p>Bendahara memantau semua proses SPJ (SPPD, lembur, A2, bon) dalam satu halaman: mana yang sedang maju dan mana yang bermasalah (data kurang, selisih, perlu revisi). Catatan pemeriksaan dapat ditulis dan ditutup setelah diperbaiki.</p>
+<p><strong>PPTK hanya memeriksa subbagiannya sendiri</strong>: daftar SPJ, ringkasan, dan catatan revisi yang tampil serta yang dapat ditulis, ditutup, dibuka kembali, atau dihapus hanya milik subbagian tempat akunnya tercatat sebagai PPTK (Master data &gt; Pejabat, masih berlaku; akun harus terhubung ke pegawai PPTK itu). Akun PPTK yang belum tercatat pada subbagian mana pun tidak dapat memeriksa apa pun. Admin, Bendahara, dan Kabag tetap melihat semua subbagian. Pembuat SPJ tetap dapat menandai catatan pada SPJ miliknya sebagai <em>diperbaiki</em>. Butuh <code>03d_periksa_pptk_subbagian.sql</code>.</p>
+<h2>6. Menu pendukung</h2>
+<ul>
+<li><strong>Jadwal Jaldin</strong>: jadwal pemakaian kendaraan dinas.</li>
+<li><strong>Kehadiran apel</strong>: catatan kehadiran apel pegawai per hari.</li>
+<li><strong>Indikator kinerja</strong>: target dan capaian indikator unit.</li>
+<li><strong>Dokumen</strong>: arsip tautan dokumen (pakai tautan Drive/penyimpanan kantor, bukan unggah berkas).</li>
+<li><strong>Tentang</strong>: informasi aplikasi; Admin dapat menyuntingnya.</li>
+</ul>
+<h2>7. Tugas Admin</h2>
+<table>
+<thead>
+<tr>
+<th>Tugas</th>
+<th>Lokasi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>menambah pengguna</td>
+<td>buat akun di Supabase (Authentication &gt; Users, centang Auto Confirm); lalu Master data &gt; <strong>Pengguna</strong> beri nama, peran, dan hubungkan ke pegawai</td>
+</tr>
+<tr>
+<td>membatasi menu per pengguna</td>
+<td>Master data &gt; Pengguna &gt; <strong>Akses fitur per pengguna</strong></td>
+</tr>
+<tr>
+<td>PPTK hanya melihat anggaran sendiri</td>
+<td>Master data &gt; Pengguna &gt; <strong>Lingkup anggaran</strong> (butuh skrip SQL pemasangan versi terbaru)</td>
+</tr>
+<tr>
+<td>PPTK boleh membuat A2 untuk subbagiannya</td>
+<td>Master data &gt; Pengguna &gt; pilih akun PPTK &gt; <strong>Akses A2</strong> (butuh <code>03b_a2_pptk_periksa.sql</code>; akun harus terhubung ke pegawai yang tercatat sebagai PPTK di Master data &gt; Pejabat)</td>
+</tr>
+<tr>
+<td>mengganti pejabat</td>
+<td>Master data &gt; <strong>Pejabat</strong>: akhiri tanggal yang lama dan tambah pejabat baru dengan tanggal mulai; dokumen lama tidak berubah</td>
+</tr>
+<tr>
+<td>menambah tarif atau tujuan</td>
+<td>Master data &gt; Tarif harian, Tujuan</td>
+</tr>
+<tr>
+<td>tahun anggaran baru</td>
+<td>tambahkan Kode rekening untuk tahun baru, salin Klasifikasi anggaran (Master data &gt; Klasifikasi anggaran &gt; Salin dari tahun), dan isi pagu pada menu Pagu rekening</td>
+</tr>
+<tr>
+<td>nama, logo, kop</td>
+<td>Master data &gt; Nama &amp; logo aplikasi dan Identitas instansi</td>
+</tr>
+<tr>
+<td>mengganti nama SKPD atau Bagian (mis. unit berganti nama)</td>
+<td>Master data &gt; <strong>Nama organisasi</strong> (butuh <code>03e_ganti_nama_organisasi.sql</code>): tulis nama baru, lihat <strong>pratinjau</strong>, lalu terapkan. Teks cetakan (Surat Tugas, SPD, kuitansi, rekap, nota dinas, dokumen lembur), kop surat, nama aplikasi, jabatan pada Master data, dan jabatan yang tersimpan pada SPJ lama ikut berganti. Buat cadangan Excel lebih dulu (Reset &amp; Impor). Bila keliru, ganti kembali dengan cara yang sama</td>
+</tr>
+</tbody>
+</table>
+<h2>8. Reset &amp; Impor (Admin)</h2>
+<p>Halaman ini punya tiga bagian. <strong>Hanya dipakai pada awal pemakaian atau saat memulai ulang; semua tindakannya tercatat di catatan audit.</strong>
+1. <strong>Cadangan (Excel)</strong>: mengunduh satu berkas .xlsx berisi seluruh data (SPPD dalam format yang sama dengan impor, lembur, A2, pagu, Buku Bon, Cashflow, apel, indikator kinerja, dokumen). <strong>Unduh ini lebih dulu sebelum reset apa pun.</strong>
+2. <strong>Impor SPPD dari Excel</strong>: unduh <em>format Excel</em>, isi riwayat SPPD (status Draft, Terverifikasi, Dicetak, atau Dicairkan), unggah, periksa pratinjau, lalu impor. Pegawai, tujuan, dan subbagian harus sudah ada di Master data. Kegiatan yang sudah ada dilewati sehingga aman diulang.
+3. <strong>Reset data</strong>: tersedia beberapa tingkat (dari mengosongkan satu jenis data sampai <strong>Reset pabrik</strong>). Setiap kartu menjelaskan apa yang dihapus dan apa yang tetap ada, serta jumlah data saat ini. Untuk mengaktifkan tombolnya, ketik kata konfirmasi yang diminta persis. <strong>Reset tidak dapat dibatalkan.</strong> Reset pabrik mengosongkan semuanya; centang tambahan di kartu itu juga menghapus tujuan dan tarif harian (isi ulang dengan <code>06_tujuan_tarif.sql</code>).</p>
+<h2>9. Latar halaman masuk</h2>
+<p>Halaman masuk memiliki latar bergerak bergaya batik (daun, bunga, sulur, dan isen-isen titik, digambar langsung oleh aplikasi tanpa gambar atau berkas luar). Polanya tumbuh sekitar lima detik lalu bergeser pelan. Tombol kecil <strong>Jeda animasi</strong> di pojok kanan bawah menghentikannya (pilihan diingat di peramban). Animasi otomatis diam bila perangkat memakai pengaturan "kurangi gerak" atau "hemat data", dan setelah tumbuh tidak ada kode yang berjalan terus-menerus sehingga hemat baterai. Warna mengikuti mode terang atau gelap perangkat.</p>
+<h2>10. Grafik dinamis</h2>
+<p>Semua grafik di aplikasi (kartu angka, bar serapan, donat, kolom bulanan, rekap apel, kalender, dan grafik biaya per bulan) bergerak halus:
+- <strong>Tumbuh saat tampil.</strong> Bar, donat, dan kolom tumbuh dari nol begitu terlihat di layar. Grafik yang masih di bawah layar menunggu sampai digulir ke sana, jadi gerakannya tidak terbuang.
+- <strong>Angka menghitung naik.</strong> Angka pada kartu ringkasan dan persentase di donat naik dari nol sampai nilai sebenarnya (sekitar satu detik).
+- <strong>Keterangan cepat.</strong> Arahkan kursor ke bar, kolom, atau donat untuk melihat rinciannya langsung tanpa jeda. Di layar sentuh, ketuk grafiknya; keterangan hilang sendiri setelah beberapa detik. Bagian grafik yang berfungsi sebagai tautan tetap membuka halaman tujuannya.
+- <strong>Sorotan.</strong> Bar atau kolom yang disorot menjadi lebih terang, sedangkan yang lain meredup.
+- <strong>Tidak berkedip.</strong> Bila halaman dimuat ulang dengan data yang sama, grafik langsung tampil utuh tanpa mengulang animasi. Animasi hanya diputar ulang bila datanya berubah atau halaman dibuka lagi.
+- <strong>Hemat gerak.</strong> Bila perangkat memakai pengaturan "kurangi gerak", animasi dimatikan dan angka langsung tampil utuh; keterangan cepat tetap tersedia. Saat mencetak, semua grafik otomatis tampil utuh.
+Tidak ada pengaturan tambahan dan tidak ada skrip SQL baru untuk fitur ini.</p></section><section id="b5"><h1>05. Masalah umum dan pemeliharaan</h1>
+<h2>A. Saat pemasangan</h2>
+<table>
+<thead>
+<tr>
+<th>Gejala</th>
+<th>Penyebab dan cara mengatasi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>siapkan.py</code> menolak: "nilai masih GANTI"</td>
+<td>ada isian <code>konfigurasi.json</code> yang belum diubah; pesan menyebut kuncinya</td>
+</tr>
+<tr>
+<td><code>siapkan.py</code> menolak kunci</td>
+<td>Anda memasukkan kunci service_role/secret. Ganti dengan kunci <strong>publishable/anon</strong></td>
+</tr>
+<tr>
+<td><code>01_skema.sql</code>: "database tidak kosong"</td>
+<td>skema sudah terpasang. Jangan diulang; lanjut ke berkas berikutnya</td>
+</tr>
+<tr>
+<td>SQL Editor gagal pada berkas besar</td>
+<td>tempel dalam dua bagian pada batas antar-fungsi (<code>create or replace function</code>), atau pasang lewat <code>psql</code> / <code>lokal/pasang_sql.py</code></td>
+</tr>
+<tr>
+<td><code>07_admin.sql</code>: "Akun login ... belum ada"</td>
+<td>buat akun di Authentication &gt; Users dengan email sama persis dengan <code>ADMIN_EMAIL</code></td>
+</tr>
+<tr>
+<td><code>99_periksa.sql</code> ada baris PERIKSA</td>
+<td>baca kolom keterangan; biasanya berkas sebelumnya belum dijalankan penuh. Berkas 02 sampai 05 aman dijalankan ulang</td>
+</tr>
+<tr>
+<td>Halaman putih sesudah diunggah</td>
+<td>isi <code>hasil/web</code> harus berada di akar repositori (bukan di subfolder), dan Pages aktif; buka Konsol peramban (F12)</td>
+</tr>
+<tr>
+<td>Tulisan "gagal memuat Supabase"</td>
+<td><code>SUPABASE_URL</code>/<code>KEY</code> salah, atau peramban memblokir akses; jalankan <code>siapkan.py</code> ulang setelah memperbaiki dan unggah ulang</td>
+</tr>
+</tbody>
+</table>
+<h2>B. Saat dipakai</h2>
+<table>
+<thead>
+<tr>
+<th>Gejala</th>
+<th>Penyebab dan cara mengatasi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Login berhasil tetapi menu kosong / "akun belum terdaftar"</td>
+<td>email belum ada di Master data &gt; Pengguna (atau 07_admin.sql belum dijalankan untuk Admin)</td>
+</tr>
+<tr>
+<td>"Peran Anda tidak berwenang"</td>
+<td>tindakan itu bukan wewenang perannya (mis. Admin tidak memverifikasi; operator tidak mencairkan)</td>
+</tr>
+<tr>
+<td>"Bendahara tidak dapat memverifikasi kegiatan yang ia buat sendiri"</td>
+<td>minta PPTK subbagian memverifikasi</td>
+</tr>
+<tr>
+<td>Tarif/uang harian tidak muncul</td>
+<td>tujuan atau tarif belum ada, atau tanggal berangkat di luar masa berlaku tarif; periksa Master data &gt; Tujuan dan Tarif harian</td>
+</tr>
+<tr>
+<td>Kegiatan tidak bisa dicairkan</td>
+<td>tanggal SPJ belum diisi, atau Nota Dinas belum FINAL</td>
+</tr>
+<tr>
+<td>Angka anggaran tidak cocok</td>
+<td>periksa tahun anggaran, kode rekening per tahun, dan status pencairan/SPJ lunas</td>
+</tr>
+<tr>
+<td>Pagu perjalanan dinas atau lembur tampil "belum diinput"</td>
+<td>isi pagu di menu <strong>Pagu rekening</strong> pada kode otomatis subbagian itu (Master data &gt; Kode rekening belanja menunjukkan kode mana yang dipakai)</td>
+</tr>
+<tr>
+<td>"Kode rekening ... tidak dikenali" saat mengisi pagu</td>
+<td>tulis kode belanja diawali angka 5, mis. <code>5.1.02.01.001.00024</code>, atau kode panjang berawalan urusan (<code>4.01.01.2.14.0001.5.1.02.01.001.00024</code>)</td>
+</tr>
+<tr>
+<td>Pengajuan SPPD, lembur, atau A2 ditolak karena melebihi sisa pagu rekening</td>
+<td>pagu satu kode dipakai bersama oleh A2, perjalanan dinas, dan lembur pada subbagian itu; tambah pagu di Pagu rekening (tercatat sebagai baris perubahan) atau pindahkan ke kode lain</td>
+</tr>
+<tr>
+<td>Kuitansi tidak memuat klasifikasi anggaran</td>
+<td>isi Master data &gt; Klasifikasi anggaran untuk subbagian dan tahun itu (butuh <code>03c_klasifikasi_pagu_satu_sumber.sql</code>)</td>
+</tr>
+<tr>
+<td>PPTK melihat Pemeriksaan kosong atau "tidak dapat memeriksa SPJ subbagian lain"</td>
+<td>PPTK hanya memeriksa subbagiannya: pastikan akunnya terhubung ke pegawai (Master data &gt; Pengguna) dan pegawai itu tercatat sebagai PPTK subbagian yang berlaku (Master data &gt; Pejabat)</td>
+</tr>
+<tr>
+<td>Aplikasi lambat dibuka</td>
+<td>buka menu avatar &gt; <strong>Cek kecepatan</strong>, lalu tekan <strong>Ukur sekarang</strong>. Bila waktu satu permintaan ke server data di atas 350 ms, wilayah (Region) proyek Supabase kemungkinan jauh dari lokasi pengguna (lihat Supabase &gt; Project Settings &gt; General); proyek di wilayah dekat, mis. Singapore untuk Indonesia, biasanya 100 ms atau kurang. Proyek gratis yang lama tidak dipakai bisa dijeda Supabase: buka dasbor Supabase dan pulihkan (Restore)</td>
+</tr>
+<tr>
+<td>Halaman Upload RKA berkata belum dipasang di database</td>
+<td>jalankan <code>03f_upload_rka.sql</code> satu kali (aman diulang); di Supabase cloud lewat SQL Editor</td>
+</tr>
+<tr>
+<td>Halaman Master data &gt; Nama organisasi meminta skrip database</td>
+<td>jalankan <code>03e_ganti_nama_organisasi.sql</code> satu kali (aman diulang); di Supabase cloud lewat SQL Editor</td>
+</tr>
+<tr>
+<td>Setelah mengganti nama organisasi, cetakan lama masih memuat nama lama</td>
+<td>pastikan kotak "SPJ yang sudah dibuat" dicentang saat menerapkan, dan nama lama ditulis persis seperti yang tercetak (ejaan sama). Nama program/kegiatan pada klasifikasi anggaran dan judul tab peramban tidak ikut berubah otomatis</td>
+</tr>
+<tr>
+<td>Pengguna tidak melihat menu tertentu</td>
+<td>Admin belum memberi akses fitur itu (Master data &gt; Pengguna)</td>
+</tr>
+<tr>
+<td>Versi lama masih tampil di HP</td>
+<td>tutup aplikasi sepenuhnya lalu buka lagi; versi baru dimuat pada pembukaan berikutnya (tarik untuk menyegarkan di peramban)</td>
+</tr>
+<tr>
+<td>Lupa kata sandi</td>
+<td>Admin: Supabase &gt; Authentication &gt; Users &gt; pilih akun &gt; <strong>Send password recovery</strong> atau atur sandi baru</td>
+</tr>
+<tr>
+<td>Cetak terpotong</td>
+<td>gunakan Chrome/Edge, ukuran kertas A4/F4, skala 100%, margin bawaan</td>
+</tr>
+</tbody>
+</table>
+<h2>C. Cadangan</h2>
+<ol>
+<li><strong>Cadangan aplikasi</strong>: menu Reset &amp; Impor &gt; <strong>Unduh cadangan (.xlsx)</strong> (Admin), minimal mingguan dan sebelum perubahan besar.</li>
+<li><strong>Cadangan database</strong> (lebih lengkap): Supabase Dashboard &gt; Database &gt; Backups (tersedia di paket tertentu), atau <code>pg_dump</code> dari server lokal (panduan 03). Simpan di dua lokasi berbeda.</li>
+<li>Simpan <code>konfigurasi.json</code> (tanpa kunci rahasia; yang dipakai hanya kunci publishable) dan folder <code>alat/tarif.csv</code> bersama paket ini.</li>
+</ol>
+<h2>D. Pemeliharaan berkala</h2>
+<ul>
+<li>Awal tahun anggaran: tambahkan Kode rekening, salin Klasifikasi anggaran, dan isi pagu tahun baru di Pagu rekening; perbarui tarif bila peraturan berubah (tambah baris berlaku-tanggal).</li>
+<li>Saat pergantian pejabat: ubah di Master data &gt; Pejabat dan Pengguna.</li>
+<li>Supabase paket gratis dapat dijeda bila tidak aktif lama; buka Dashboard Supabase untuk mengaktifkannya kembali, dan pertimbangkan paket berbayar untuk pemakaian resmi.</li>
+<li>Tinjau pengguna aktif setiap semester; hapus akun orang yang sudah tidak bertugas (Supabase &gt; Authentication &gt; Users).</li>
+</ul>
+<h2>E. Keamanan</h2>
+<ul>
+<li>Hanya kunci <strong>publishable/anon</strong> yang boleh ada di aplikasi dan <code>konfigurasi.json</code>. Kunci <strong>service_role</strong>/secret tidak pernah dimasukkan ke folder ini, repositori, atau dibagikan.</li>
+<li>Matikan pendaftaran mandiri di Supabase (panduan 01 bagian 7).</li>
+<li>Jangan menjalankan ulang <code>01_skema.sql</code> pada database yang sudah berisi data.</li>
+<li>Gunakan sandi kuat dan unik untuk akun Admin dan Bendahara; aktifkan verifikasi dua langkah pada akun GitHub dan Supabase Anda.</li>
+<li>Pada server lokal, jangan buka port database ke jaringan luas dan ganti semua rahasia bawaan (panduan 03).</li>
+</ul></section><section id="b6"><h1>Aplikasi di HP Android: dua jalur</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Jalur 1: PWA (disarankan)</strong></th>
+<th><strong>Jalur 2: APK Capacitor</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cara kerja</td>
+<td>aplikasi yang sama dibuka dari alamat web dan dipasang ke layar utama</td>
+<td>aplikasi web dibungkus menjadi berkas APK</td>
+</tr>
+<tr>
+<td>Yang dibutuhkan</td>
+<td>alamat HTTPS (GitHub Pages sudah HTTPS)</td>
+<td>komputer dengan Node.js 24+, Android Studio</td>
+</tr>
+<tr>
+<td>Pembaruan</td>
+<td>otomatis: unggah ulang <code>hasil/web</code>, HP memuat versi baru</td>
+<td>harus membangun dan membagikan APK baru</td>
+</tr>
+<tr>
+<td>Cetak dan simpan PDF</td>
+<td><strong>berfungsi</strong> (menu cetak Chrome)</td>
+<td><strong>tidak tersedia</strong> di APK</td>
+</tr>
+<tr>
+<td>Unduh Excel</td>
+<td>langsung ke folder Unduhan</td>
+<td>lewat menu Bagikan/Simpan (skrip bantu, lihat Batasan)</td>
+</tr>
+<tr>
+<td>Toko aplikasi</td>
+<td>tidak perlu</td>
+<td>tidak perlu bila dibagikan sebagai berkas; Play Store butuh akun pengembang</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Saran:</strong> pakai Jalur 1 untuk semua pengguna. Pakai Jalur 2 hanya bila instansi butuh berkas APK yang dibagikan langsung atau dikelola perangkat.</p>
+<hr />
+<h2>Jalur 1: PWA (paket sudah ada di aplikasi)</h2>
+<p>Berkas PWA (<code>manifest.webmanifest</code>, <code>sw.js</code>, folder <code>ikon/</code>) sudah termasuk di <code>hasil/web</code> dan ikut terunggah bersama aplikasi. Tidak ada langkah tambahan selain aplikasi berjalan di alamat <strong>HTTPS</strong> (GitHub Pages atau server berHTTPS).</p>
+<p><strong>Memasang di Android (Chrome):</strong>
+1. Buka alamat aplikasi di Chrome.
+2. Ketuk menu titik tiga (kanan atas) &gt; <strong>Pasang aplikasi</strong> (di sebagian versi tertulis <strong>Tambahkan ke layar utama</strong>).
+3. Ketuk <strong>Pasang</strong>. Ikon muncul di layar utama dan aplikasi terbuka tanpa bilah alamat.</p>
+<p><strong>Di iPhone/iPad (Safari):</strong> ikon Bagikan &gt; <strong>Tambah ke Layar Utama</strong>.
+<strong>Di komputer (Chrome/Edge):</strong> ikon pasang di ujung kanan bilah alamat.</p>
+<p><strong>Cara kerja dan batasannya:</strong>
+- Halaman utama dan pustaka disimpan di HP sehingga aplikasi terbuka cepat dan tetap tampil saat sinyal buruk. <strong>Data (Supabase) tidak pernah disimpan offline</strong>; tanpa internet data tidak dapat dimuat atau disimpan.
+- Pembaruan: setiap <code>siapkan.py</code> dijalankan, nomor versi <code>sw.js</code> berubah. Setelah Anda mengunggah ulang <code>hasil/web</code>, HP memuat versi baru saat aplikasi dibuka berikutnya (bila belum berubah, tutup aplikasi sepenuhnya lalu buka lagi).
+- PWA tidak dapat dipasang dari <code>http://</code> biasa (kecuali <code>localhost</code>).
+- Ikon dibuat dari ikon bawaan template. Untuk ikon instansi sendiri: ganti berkas di <code>aplikasi/ikon/</code> dengan nama dan ukuran yang sama (<code>favicon-32.png</code> 32×32, <code>icon-192.png</code>, <code>icon-512.png</code>, <code>icon-maskable-512.png</code> dengan area aman di tengah, <code>apple-touch-icon.png</code> 180×180), lalu <code>siapkan.py</code> ulang.</p>
+<hr />
+<h2>Jalur 2: APK dengan Capacitor</h2>
+<h3>Yang harus dipasang di komputer (sekali)</h3>
+<ol>
+<li><strong>Node.js 24 atau lebih baru</strong> (nodejs.org). Cek: <code>node --version</code>.</li>
+<li><strong>Android Studio</strong> (developer.android.com/studio). Pada pemasangan pertama biarkan wizard memasang <em>Android SDK</em> dan JDK-nya sendiri.</li>
+<li>Python 3.8+ (sudah dipakai untuk <code>siapkan.py</code>).</li>
+</ol>
+<h3>Membuat proyek</h3>
+<p>Dari folder paket (yang berisi <code>siapkan.py</code>):</p>
+<pre><code>python3 siapkan.py                       # pastikan hasil/web sudah dibuat
+python3 android/buat_proyek.py           # membuat hasil/android
+</code></pre>
+<p>Opsi: <code>--id id.go.kabupaten.sppd</code> untuk menentukan <strong>ID aplikasi</strong> (huruf kecil, titik sebagai pemisah). <strong>ID ini tidak dapat diganti setelah aplikasi dipublikasikan</strong>, jadi tentukan dengan sengaja. Bila tidak diisi, ID diturunkan dari <code>NAMA_UNIT</code> (mis. <code>id.sppd.bagianumum</code>). Nama yang tampil di HP diambil dari <code>APP_NAMA</code>.</p>
+<p>Bila server data Anda memakai <code>http://</code> (jaringan lokal tanpa HTTPS), tambahkan <code>--izinkan-http</code>. Ini mengizinkan lalu lintas tanpa enkripsi dan sebaiknya hanya dipakai di jaringan kantor tepercaya; pilih HTTPS bila bisa.</p>
+<h3>Membangun</h3>
+<p>Masuk ke folder <code>hasil/android</code>, lalu:</p>
+<pre><code>npm install
+npx cap add android
+npm run ikon           # membuat ikon peluncur dari folder resources
+npx cap sync android
+npx cap open android   # membuka Android Studio
+</code></pre>
+<p>Di Android Studio: tunggu <em>Gradle sync</em> selesai (pertama kali memakan waktu dan mengunduh banyak berkas). Bila Android Studio menawarkan <strong>Upgrade/Update</strong> Gradle atau plugin Android, terima.
+- <strong>Mencoba cepat:</strong> sambungkan HP (aktifkan <em>Opsi pengembang &gt; Debug USB</em>) atau buat emulator, lalu tekan tombol <strong>Run</strong>.
+- <strong>Membuat APK untuk dibagikan:</strong> menu <strong>Build &gt; Generate Signed App Bundle / APK &gt; APK</strong>. Buat <em>keystore</em> baru bila belum punya, <strong>simpan berkas keystore dan sandinya di tempat aman dan cadangkan</strong>; tanpa itu Anda tidak dapat merilis pembaruan untuk aplikasi yang sudah terpasang. Jangan simpan keystore di GitHub. Hasilnya <code>app-release.apk</code>.
+- Pengguna memasang APK dengan mengizinkan "pasang dari sumber ini" di pengaturan HP. Android 8.0 ke atas.</p>
+<h3>Memperbarui aplikasi (setelah ada perubahan)</h3>
+<pre><code>python3 siapkan.py
+python3 android/buat_proyek.py --id &lt;ID yang sama&gt;
+cd hasil/android
+npx cap sync android
+</code></pre>
+<p><code>buat_proyek.py</code> memperbarui <code>www/</code>, konfigurasi, dan ikon sumber, tetapi <strong>mempertahankan</strong> folder <code>android/</code> dan <code>node_modules/</code> yang sudah ada. Di Android Studio naikkan <code>versionCode</code> dan <code>versionName</code> di <code>android/app/build.gradle</code>, lalu bangun APK baru <strong>dengan keystore yang sama</strong>. Pengguna harus memasang APK baru (PWA tidak butuh langkah ini). Simpan keystore di luar folder <code>hasil/</code>.</p>
+<h3>Batasan (baca sebelum membagikan APK)</h3>
+<ul>
+<li><strong>Cetak (<code>window.print</code>) tidak tersedia di WebView Android.</strong> Skrip bantu <code>capacitor-shim.js</code> menampilkan petunjuk. Dokumen (Surat Tugas, SPD, kuitansi) tetap dicetak dari Chrome/PWA atau komputer.</li>
+<li><strong>Unduh Excel/berkas:</strong> skrip bantu menyimpan berkas ke penyimpanan sementara lalu membuka menu Bagikan/Simpan Android (plugin Filesystem dan Share). Logika ini diuji dengan simulasi di peramban, tetapi <strong>belum diuji pada perangkat Android nyata oleh pembuat paket</strong>; uji di HP Anda sebelum dibagikan luas. Bila bermasalah, gunakan PWA untuk unduhan.</li>
+<li>Service worker dimatikan di APK (aplikasi sudah tersimpan di dalamnya).</li>
+<li>Semua data tetap di Supabase; APK tidak menyimpan data sendiri. Perubahan tampilan atau aturan pada aplikasi web baru sampai ke pengguna APK setelah APK baru dibagikan (berbeda dari PWA).</li>
+<li>Perintah <code>npm install</code> dapat melaporkan peringatan keamanan <em>moderate</em> pada <code>@capacitor/assets</code> (alat pembuat ikon, hanya dipakai di komputer pembangun dan <strong>tidak ikut</strong> di dalam APK). Hal ini wajar; jangan menjalankan <code>npm audit fix --force</code>.</li>
+<li>Versi Capacitor (9.x) dan persyaratan Android Studio berubah berkala; bila langkah di atas tidak cocok dengan versi terbaru, ikuti dokumentasi resmi di capacitorjs.com/docs/android.</li>
+</ul>
+<h3>Isi paket ini</h3>
+<pre><code>android/
+  BACA_ANDROID.md          panduan ini
+  buat_proyek.py           pembuat proyek Capacitor dari hasil/web
+  proyek/capacitor-shim.js skrip bantu unduh dan cetak khusus APK
+  resources/               ikon sumber (icon-only, icon-foreground, icon-background; 1024 px)
+</code></pre>
+<p>Hasil <code>buat_proyek.py</code> (folder <code>hasil/android</code>) berisi <code>www/</code> (salinan aplikasi), <code>capacitor.config.json</code>, <code>package.json</code>, <code>resources/</code>, dan <code>.gitignore</code>.</p></section></main></body></html>
